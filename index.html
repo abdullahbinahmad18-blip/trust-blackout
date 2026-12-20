@@ -3,14 +3,14 @@
 *{box-sizing:border-box}body{margin:0;background:#080c1b;color:#edf4ff;font:15px system-ui,sans-serif}main{max-width:680px;margin:auto;padding:12px}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 15px;border:1px solid #405570;border-radius:12px;background:linear-gradient(120deg,#20354f,#122435)}small{color:#89f2cb;font-size:10px;letter-spacing:.13em;font-weight:850}h1{font-size:clamp(24px,6vw,40px);margin:2px 0}#time{font-size:32px;font-weight:900;color:#8df4cc}.hud{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:10px 1px;font-weight:800;font-size:13px}.purple{color:#d6b3ff}.gold{color:#ffe08c}canvas{width:100%;height:auto;display:block;border:1px solid #526782;border-radius:10px;touch-action:none;background:#111a2c}.keys{display:flex;gap:8px;margin:6px 0;justify-content:center}button{cursor:pointer;touch-action:manipulation;border:1px solid #567391;background:#203653;color:white;border-radius:8px;font:inherit;font-weight:850;padding:9px;min-width:48px;min-height:42px}button:focus-visible{outline:2px solid #a6ffd5}#start{margin-bottom:6px;background:#97f4cd;color:#122a25;border:0;width:100%}p{margin:8px 0;font-size:13px;color:#cad6e9}#note{min-height:34px;margin:7px 0 2px;color:#e3f9f1;font-size:13px}
 </style><main>
 <div class=top><div><small>NEXTGEN 360° / CHAINED DEADLINES / OFFICE ARCADE</small><h1>Trust Blackout</h1></div><span id=time>60s</span></div>
-<p>Deliver all five. Pick up a numbered file and take it to the matching numbered room. Carry one at a time. Red crowds cost 1 trust and 3 seconds with any file; empty hands are safe. Deliver in order: Payroll (25s) → Complaint (20s) → Wellbeing (15s) → Training → Onboarding. Each cutoff starts after the previous delivery; the last two share the overall clock.</p>
-<div class=hud><span id=pay>Payroll cutoff: 25s</span><span id=trust>Trust: ◆◆</span><span id=done>0 / 5 delivered</span></div>
+<p>Deliver all five. Pick up a numbered file and take it to the matching numbered room. Carry one at a time. Red crowds cost 1 trust and 3 seconds with any file; empty hands are safe. Deliver in order: Payroll (18s) → Complaint (15s) → Wellbeing (12s) → Training → Onboarding. Each cutoff starts after the previous delivery; the last two share the overall clock.</p>
+<div class=hud><span id=pay>Payroll cutoff: 18s</span><span id=trust>Trust: ◆◆</span><span id=done>0 / 5 delivered</span></div>
 <button id=start type=button>Start 60-second run</button><canvas id=cv width=840 height=520 aria-label="Office maze with marked files and destinations"></canvas>
 <div id=tasks style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:12px"></div><div id=note role=status>Start, then use the arrows. Touch controls work on phones.</div>
 <div class=keys><button data-d=L aria-label="Left">←</button><button data-d=U aria-label="Up">↑</button><button data-d=D aria-label="Down">↓</button><button data-d=R aria-label="Right">→</button></div>
 </main>
 <script>
-const W=21,H=13,CELL=40,CAP=60,PAY=25,CASE=20,CARE=15;
+const W=21,H=13,CELL=40,CAP=60,PAY=18,CASE=15,CARE=12;
 const moves={L:[-1,0],U:[0,-1],D:[0,1],R:[1,0]};
 const jobs=[
  {n:'Payroll',p:[3,10],d:[18,2],c:'#ffe07a'},
@@ -44,7 +44,7 @@ function step(s,k,ms){due(s,ms);if(s.phase!=='run')return;
  if(gateClosed(x,y,ms)){s.msg='Door shut. Wait for green or take another route.';return;}
  s.x=x;s.y=y;const wasCarrying=s.carry>=0;if(wasCarrying){collide(s,ms);due(s,ms);if(s.phase!=='run')return;}
  if(s.carry===-1){const i=jobs.findIndex((j,k)=>!s.done[k]&&same(j.p,x,y));if(i===1&&!s.done[0]){s.msg='File 2 unlocks once you deliver Payroll file 1.';}else if(i===2&&!s.done[1]){s.msg='File 3 unlocks once you deliver Complaint file 2.';}else if(i>=3&&!s.done[i-1]){s.msg='File '+(i+1)+' unlocks after '+jobs[i-1].n+'.';}else if(i>=0){s.carry=i;s.msg='Carrying '+(i+1)+' · '+jobs[i].n+'. Find room '+(i+1)+' and avoid red crowds.';}}
- else if(same(jobs[s.carry].d,x,y)){const i=s.carry;s.done[i]=true;s.carry=-1;if(i===0){s.caseDue=ms/1000+s.penalty+CASE;s.msg='Payroll delivered. Complaint file 2 unlocked · 20 seconds!';}else if(i===1){s.careDue=ms/1000+s.penalty+CARE;s.msg='Complaint delivered. Wellbeing file 3 unlocked · 15 seconds!';}else{s.msg='Delivered '+jobs[i].n+'!';}}
+ else if(same(jobs[s.carry].d,x,y)){const i=s.carry;s.done[i]=true;s.carry=-1;if(i===0){s.caseDue=ms/1000+s.penalty+CASE;s.msg='Payroll delivered. Complaint file 2 unlocked · 15 seconds!';}else if(i===1){s.careDue=ms/1000+s.penalty+CARE;s.msg='Complaint delivered. Wellbeing file 3 unlocked · 12 seconds!';}else{s.msg='Delivered '+jobs[i].n+'!';}}
  collide(s,ms);
  if(s.done.every(Boolean)){s.phase='won';s.msg='All five delivered in '+(ms/1000+s.penalty).toFixed(1)+'s · Trust '+s.trust+'/2.';}
 }
