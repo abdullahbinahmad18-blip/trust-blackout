@@ -3,7 +3,7 @@
 *{box-sizing:border-box}body{margin:0;background:#080c1b;color:#edf4ff;font:15px system-ui,sans-serif}main{max-width:680px;margin:auto;padding:12px}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 15px;border:1px solid #405570;border-radius:12px;background:linear-gradient(120deg,#20354f,#122435)}small{color:#89f2cb;font-size:10px;letter-spacing:.13em;font-weight:850}h1{font-size:clamp(24px,6vw,40px);margin:2px 0}#time{font-size:32px;font-weight:900;color:#8df4cc}.hud{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:10px 1px;font-weight:800;font-size:13px}.purple{color:#d6b3ff}.gold{color:#ffe08c}canvas{width:100%;height:auto;display:block;border:1px solid #526782;border-radius:10px;touch-action:none;background:#111a2c}.keys{display:flex;gap:8px;margin:6px 0;justify-content:center}button{cursor:pointer;touch-action:manipulation;border:1px solid #567391;background:#203653;color:white;border-radius:8px;font:inherit;font-weight:850;padding:9px;min-width:48px;min-height:42px}button:focus-visible{outline:2px solid #a6ffd5}#start{margin-bottom:6px;background:#97f4cd;color:#122a25;border:0;width:100%}p{margin:8px 0;font-size:13px;color:#cad6e9}#note{min-height:34px;margin:7px 0 2px;color:#e3f9f1;font-size:13px}
 </style><main>
 <div class=top><div><small>NEXTGEN 360° / CHAINED DEADLINES / OFFICE ARCADE</small><h1>Trust Blackout</h1></div><span id=time>60s</span></div>
-<p>Deliver all five. Pick up a numbered file and take it to the matching numbered room. Carry one at a time. Deliver Payroll to unlock the 24-second Complaint timer.</p>
+<p>Deliver all five. Pick up a numbered file and take it to the matching numbered room. Carry one at a time. Red crowds cost 1 trust and 3 seconds with any file; empty hands are safe. Deliver Payroll to unlock the 24-second Complaint timer.</p>
 <div class=hud><span id=pay>Payroll cutoff: 25s</span><span id=trust>Trust: ◆◆</span><span id=done>0 / 5 delivered</span></div>
 <button id=start type=button>Start 60-second run</button><canvas id=cv width=840 height=520 aria-label="Office maze with marked files and destinations"></canvas>
 <div id=tasks style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:12px"></div><div id=note role=status>Start, then use the arrows. Touch controls work on phones.</div>
@@ -22,18 +22,17 @@ const jobs=[
 const vg={5:[2,6,10],10:[3,7,11],15:[2,6,10]},hg={4:[2,8,13,18],8:[3,7,12,17]};
 function open(x,y){return x>0&&y>0&&x<W-1&&y<H-1&&(!vg[x]||vg[x].includes(y))&&(!hg[y]||hg[y].includes(x));}
 const gates=[[5,6],[10,7],[15,6]], paths=[
- [[1,5],[2,5],[3,5],[4,5],[3,5],[2,5]],
+ [[1,7],[1,6],[1,5],[1,6]],
  [[7,5],[7,6],[7,7],[8,7],[9,7],[8,7],[7,7],[7,6]],
  [[12,5],[13,5],[14,5],[14,6],[13,6],[12,6]],
- [[17,9],[17,10],[18,10],[19,10],[19,9],[18,9]],
- [[4,6],[5,6],[6,6],[7,6],[6,6],[5,6]],
- [[12,9],[12,8],[12,7],[13,7],[14,7],[13,7],[12,7],[12,8]]
+ [[17,9],[18,9],[19,9],[19,10],[19,11],[19,10],[19,9],[18,9]],
+ [[4,6],[5,6],[6,6],[7,6],[6,6],[5,6]]
 ];
 function gateClosed(x,y,ms){const i=gates.findIndex(g=>g[0]===x&&g[1]===y);return i>=0&&(ms+i*970)%4600>=2800;}
-function hazard(ms){ms=Math.max(0,ms);return paths.map((p,i)=>p[Math.floor((ms+300*i)/(440+i*29))%p.length]);}
+function hazard(ms){ms=Math.max(0,ms);return paths.map((p,i)=>p[Math.floor((ms+300*i)/(500+i*38))%p.length]);}
 function same(p,x,y){return p[0]===x&&p[1]===y;}
-function fresh(){return {x:1,y:1,carry:-1,done:Array(5).fill(false),trust:2,penalty:0,caseDue:null,hurt:-9999,msg:'You are the mint dot in the top-left. Hold an arrow to move.',phase:'idle',begin:0};}
-function collide(s,ms){if(!jobs[s.carry]?.s||ms-s.hurt<1800)return;if(hazard(ms).some(p=>same(p,s.x,s.y))){s.trust--;s.penalty+=3;s.hurt=ms;s.msg='Public crowd: −1 trust and −3 seconds.';if(!s.trust){s.phase='lost';s.msg='Run ended: no trust left. Take a quieter route.';}}}
+function fresh(){return {x:1,y:1,carry:-1,done:Array(5).fill(false),trust:2,penalty:0,caseDue:null,contact:false,msg:'You are the mint dot in the top-left. Hold an arrow to move.',phase:'idle',begin:0};}
+function collide(s,ms){const hit=s.carry>=0&&hazard(ms).some(p=>same(p,s.x,s.y));if(!hit){s.contact=false;return;}if(s.contact)return;s.contact=true;s.trust--;s.penalty+=3;s.msg='Crowd collision: −1 trust and −3 seconds.';if(!s.trust){s.phase='lost';s.msg='Run ended: no trust left. Take a quieter route.';}}
 function due(s,ms){const t=ms/1000+s.penalty;if(s.phase!=='run')return;
  if(!s.done[0]&&t>=PAY){s.phase='lost';s.msg='Payroll cutoff missed. Deliver file 1 earlier.';}
  else if(!s.done[1]&&s.caseDue!==null&&t>=s.caseDue){s.phase='lost';s.msg='Complaint deadline missed. Get file 2 to its room faster.';}
@@ -42,8 +41,8 @@ function due(s,ms){const t=ms/1000+s.penalty;if(s.phase!=='run')return;
 function step(s,k,ms){due(s,ms);if(s.phase!=='run')return;
  const [a,b]=moves[k],x=s.x+a,y=s.y+b;if(!open(x,y))return;
  if(gateClosed(x,y,ms)){s.msg='Door shut. Wait for green or take another route.';return;}
- s.x=x;s.y=y;
- if(s.carry===-1){const i=jobs.findIndex((j,k)=>!s.done[k]&&same(j.p,x,y));if(i===1&&!s.done[0]){s.msg='File 2 unlocks once you deliver Payroll file 1.';}else if(i>=0){s.carry=i;s.msg='Carrying '+(i+1)+' · '+jobs[i].n+'. Find room '+(i+1)+(jobs[i].s?' and avoid red crowds.':'.');}}
+ s.x=x;s.y=y;const wasCarrying=s.carry>=0;if(wasCarrying){collide(s,ms);due(s,ms);if(s.phase!=='run')return;}
+ if(s.carry===-1){const i=jobs.findIndex((j,k)=>!s.done[k]&&same(j.p,x,y));if(i===1&&!s.done[0]){s.msg='File 2 unlocks once you deliver Payroll file 1.';}else if(i>=0){s.carry=i;s.msg='Carrying '+(i+1)+' · '+jobs[i].n+'. Find room '+(i+1)+' and avoid red crowds.';}}
  else if(same(jobs[s.carry].d,x,y)){const i=s.carry;s.done[i]=true;s.carry=-1;if(i===0){s.caseDue=ms/1000+s.penalty+CASE;s.msg='Payroll delivered. Complaint file 2 unlocked · 24 seconds!';}else{s.msg='Delivered '+jobs[i].n+'!';}}
  collide(s,ms);
  if(s.done.every(Boolean)){s.phase='won';s.msg='All five delivered in '+(ms/1000+s.penalty).toFixed(1)+'s · Trust '+s.trust+'/2.';}
