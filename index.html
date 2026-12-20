@@ -1,0 +1,66 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Trust Blackout: Hard Mode | NEXTGEN 360°</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080c1b;color:#edf4ff;font:15px system-ui,sans-serif}main{max-width:680px;margin:auto;padding:12px}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 15px;border:1px solid #405570;border-radius:12px;background:linear-gradient(120deg,#20354f,#122435)}small{color:#89f2cb;font-size:10px;letter-spacing:.13em;font-weight:850}h1{font-size:clamp(24px,6vw,40px);margin:2px 0}#time{font-size:32px;font-weight:900;color:#8df4cc}.hud{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:10px 1px;font-weight:800;font-size:13px}.purple{color:#d6b3ff}.gold{color:#ffe08c}canvas{width:100%;height:auto;display:block;border:1px solid #526782;border-radius:10px;touch-action:none;background:#111a2c}.keys{display:flex;gap:8px;margin:6px 0;justify-content:center}button{cursor:pointer;touch-action:manipulation;border:1px solid #567391;background:#203653;color:white;border-radius:8px;font:inherit;font-weight:850;padding:9px;min-width:48px;min-height:42px}button:focus-visible{outline:2px solid #a6ffd5}#start{margin-bottom:6px;background:#97f4cd;color:#122a25;border:0;width:100%}p{margin:8px 0;font-size:13px;color:#cad6e9}#note{min-height:34px;margin:7px 0 2px;color:#e3f9f1;font-size:13px}
+</style><main>
+<div class=top><div><small>NEXTGEN 360° / HARD MODE / OFFICE ARCADE</small><h1>Trust Blackout</h1></div><span id=time>70s</span></div>
+<p>Deliver all five. Pick up a numbered file and take it to the matching numbered room. Carry one at a time.</p>
+<div class=hud><span id=pay>Payroll cutoff: 35s</span><span id=trust>Trust: ◆◆◆</span><span id=done>0 / 5 delivered</span></div>
+<button id=start type=button>Start 70-second run</button><canvas id=cv width=840 height=520 aria-label="Office maze with marked files and destinations"></canvas>
+<div id=tasks style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:12px"></div><div id=note role=status>Start, then use the arrows. Touch controls work on phones.</div>
+<div class=keys><button data-d=L aria-label="Left">←</button><button data-d=U aria-label="Up">↑</button><button data-d=D aria-label="Down">↓</button><button data-d=R aria-label="Right">→</button></div>
+</main>
+<script>
+const W=21,H=13,CELL=40,CAP=70,PAY=35;
+const moves={L:[-1,0],U:[0,-1],D:[0,1],R:[1,0]};
+const jobs=[
+ {n:'Payroll',p:[3,10],d:[18,2],c:'#ffe07a'},
+ {n:'Complaint',p:[2,5],d:[18,10],c:'#d9b0ff',s:true},
+ {n:'Wellbeing',p:[12,1],d:[3,6],c:'#ffb0cb',s:true},
+ {n:'Training',p:[19,6],d:[7,10],c:'#8af4bc'},
+ {n:'Onboarding',p:[8,2],d:[13,10],c:'#9aceff'}
+];
+const vg={5:[2,6,10],10:[3,7,11],15:[2,6,10]},hg={4:[2,8,13,18],8:[3,7,12,17]};
+function open(x,y){return x>0&&y>0&&x<W-1&&y<H-1&&(!vg[x]||vg[x].includes(y))&&(!hg[y]||hg[y].includes(x));}
+const gates=[[5,6],[10,7],[15,6]], paths=[
+ [[1,5],[2,5],[3,5],[4,5],[3,5],[2,5]],
+ [[7,5],[7,6],[7,7],[8,7],[9,7],[8,7],[7,7],[7,6]],
+ [[12,5],[13,5],[14,5],[14,6],[13,6],[12,6]],
+ [[17,9],[17,10],[18,10],[19,10],[19,9],[18,9]]
+];
+function gateClosed(x,y,ms){const i=gates.findIndex(g=>g[0]===x&&g[1]===y);return i>=0&&(ms+i*970)%4600>=2800;}
+function hazard(ms){ms=Math.max(0,ms);return paths.map((p,i)=>p[Math.floor((ms+300*i)/(520+i*40))%p.length]);}
+function same(p,x,y){return p[0]===x&&p[1]===y;}
+function fresh(){return {x:1,y:1,carry:-1,done:Array(5).fill(false),trust:3,penalty:0,hurt:-9999,msg:'You are the mint dot in the top-left. Hold an arrow to move.',phase:'idle',begin:0};}
+function collide(s,ms){if(!jobs[s.carry]?.s||ms-s.hurt<1800)return;if(hazard(ms).some(p=>same(p,s.x,s.y))){s.trust--;s.penalty+=3;s.hurt=ms;s.msg='Public crowd: −1 trust and −3 seconds.';if(!s.trust){s.phase='lost';s.msg='Run ended: no trust left. Take a quieter route.';}}}
+function due(s,ms){const t=ms/1000+s.penalty;if(s.phase==='run'&&(t>=CAP||(!s.done[0]&&t>=PAY))){s.phase='lost';s.msg=!s.done[0]?'Payroll cutoff missed. Deliver file 1 earlier.':'Time is up. '+s.done.filter(Boolean).length+'/5 delivered.';}}
+function step(s,k,ms){due(s,ms);if(s.phase!=='run')return;
+ const [a,b]=moves[k],x=s.x+a,y=s.y+b;if(!open(x,y))return;
+ if(gateClosed(x,y,ms)){s.msg='Door shut. Wait for green or take another route.';return;}
+ s.x=x;s.y=y;
+ if(s.carry===-1){const i=jobs.findIndex((j,k)=>!s.done[k]&&same(j.p,x,y));if(i>=0){s.carry=i;s.msg='Carrying '+(i+1)+' · '+jobs[i].n+'. Find room '+(i+1)+(jobs[i].s?' and avoid red crowds.':'.');}}
+ else if(same(jobs[s.carry].d,x,y)){const i=s.carry;s.done[i]=true;s.carry=-1;s.msg='Delivered '+jobs[i].n+'!';}
+ collide(s,ms);
+ if(s.done.every(Boolean)){s.phase='won';s.msg='All five delivered in '+(ms/1000+s.penalty).toFixed(1)+'s · Trust '+s.trust+'/3.';}
+}
+const $=id=>document.getElementById(id);let s,raf,held=null,hold=null,next=0,taskState='';
+function draw(ms){const c=$('cv').getContext('2d');c.fillStyle='#101a2d';c.fillRect(0,0,W*CELL,H*CELL);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+ const o=open(x,y);c.fillStyle=o?(x+y)%2?'#182641':'#152139':'#34486b';c.fillRect(x*CELL+1,y*CELL+1,38,38);
+ if(!o){c.fillStyle='#425b7e';c.fillRect(x*CELL+1,y*CELL+1,38,2);}
+ }
+ function tile(p,fill,label,frame){const [x,y]=p,u=x*CELL,v=y*CELL;if(frame){c.fillStyle='#111d2e';c.fillRect(u+2,v+2,36,36);c.lineWidth=3;c.strokeStyle=fill;c.strokeRect(u+3,v+3,34,34);c.fillStyle=fill;}else{c.fillStyle=fill;c.fillRect(u+3,v+3,34,34);c.fillStyle='#10192a';}c.textAlign='center';c.font='bold 16px system-ui';c.fillText(label,u+20,v+26);}
+ gates.forEach(p=>{const closed=gateClosed(...p,ms);tile(p,closed?'#ff9b83':'#79f0a6',closed?'×':'·',true);});
+ hazard(ms).forEach(([x,y])=>{c.fillStyle='#b12b4da8';c.fillRect(x*40+2,y*40+2,36,36);c.fillStyle='#ffb4c3';for(const a of [-7,7]){c.beginPath();c.arc(x*40+20+a,y*40+20,4.5,0,Math.PI*2);c.fill();}});
+ jobs.forEach((j,i)=>{if(!s.done[i]){tile(j.d,j.c,''+(i+1),true);if(s.carry!==i)tile(j.p,j.c,''+(i+1),false);}});
+ const x=s.x*40+20,y=s.y*40+20;c.beginPath();c.arc(x,y,15,0,Math.PI*2);c.fillStyle=s.carry<0?'#8bffdf':jobs[s.carry].c;c.fill();c.strokeStyle='#081a1c';c.lineWidth=2;c.stroke();
+ c.textAlign='center';c.font='bold 9px system-ui';c.fillStyle='#122430';c.fillText('YOU',x,y+3);
+ const spent=ms/1000+s.penalty,k=s.done.map(Number).join('')+s.carry;$('time').textContent=Math.max(0,Math.ceil(CAP-spent))+'s';$('pay').textContent=s.done[0]?'Payroll delivered':'Payroll cutoff: '+Math.max(0,Math.ceil(PAY-spent))+'s';$('done').textContent=s.done.filter(Boolean).length+' / 5 delivered';$('trust').textContent='Trust: '+'◆'.repeat(s.trust)+'◇'.repeat(3-s.trust);$('note').textContent=s.msg;
+ if(taskState!==k){taskState=k;$('tasks').replaceChildren(...jobs.map((j,i)=>{const e=document.createElement('b');e.style.color=j.c;e.textContent=(s.done[i]?'✓ ':i+1+' · ')+j.n+(j.s?' 🔒':'');return e;}));}
+}
+function frame(){const now=performance.now(),ms=Math.max(0,now-s.begin);due(s,ms);if(s.phase==='run'){const d=hold||held;if(d&&now>=next){step(s,d,ms);next=now+147;}collide(s,ms);due(s,ms);}draw(ms);if(s.phase==='run')raf=requestAnimationFrame(frame);else $('start').textContent='Play again';}
+function start(){cancelAnimationFrame(raf);s=fresh();s.phase='run';s.begin=performance.now();s.msg='Solid number = file. Outline = room. Green doors are open.';next=0;hold=held=null;$('start').textContent='Restart hard mode';draw(0);raf=requestAnimationFrame(frame);}
+const key={ArrowLeft:'L',ArrowUp:'U',ArrowDown:'D',ArrowRight:'R',a:'L',w:'U',s:'D',d:'R'};
+if(typeof document!=='undefined'){s=fresh();draw(0);$('start').onclick=start;
+addEventListener('keydown',e=>{if(s.phase==='run'&&key[e.key]){e.preventDefault();if(!e.repeat){held=key[e.key];next=0;}}});addEventListener('keyup',e=>{if(key[e.key]===held)held=null;});addEventListener('blur',()=>hold=held=null);addEventListener('pointerup',()=>hold=null);addEventListener('pointercancel',()=>hold=null);
+document.querySelectorAll('[data-d]').forEach(b=>{b.onpointerdown=e=>{if(s.phase!=='run')return;e.preventDefault();try{b.setPointerCapture?.(e.pointerId);}catch{}hold=b.dataset.d;const n=performance.now();step(s,hold,n-s.begin);next=n+195;};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>hold=null;b.onclick=e=>{if((typeof PointerEvent==='undefined'||e.detail===0)&&s.phase==='run')step(s,b.dataset.d,performance.now()-s.begin);};});}
+</script></html>
